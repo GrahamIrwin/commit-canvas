@@ -10,13 +10,14 @@
   /* Windows 98 look. "night" (default) is a dark take on it; "classic" is the original grey and teal. */
   :root, :root[data-theme=night] {
     --desktop: #0b2c2c; --face: #33363b; --light: #474b52; --hi: #5c6169; --shadow: #1c1e21; --dark: #000;
-    --text: #e8e8e8; --muted: #a9aeb5; --field: #17191c; --link: #7cc0ff; --bad: #ff7b72; --ok: #39d353;
+    --text: #e8e8e8; --muted: #a9aeb5; --field: #17191c; --link: #7cc0ff; --bad: #ff7b72; --ok: #39d353; --warn: #e3b341;
   }
   :root[data-theme=classic] {
     --desktop: #008080; --face: #c0c0c0; --light: #dfdfdf; --hi: #fff; --shadow: #808080; --dark: #0a0a0a;
-    --text: #000; --muted: #3a3a3a; --field: #fff; --link: #0000ee; --bad: #a00000; --ok: #006d32;
+    --text: #000; --muted: #3a3a3a; --field: #fff; --link: #0000ee; --bad: #a00000; --ok: #006d32; --warn: #7a5a00;
   }
-  :root { --title-a: #000080; --title-b: #1084d0; --well: #0d1117; --cell: #161b22; --lit: #39d353;
+  :root { --title-a: #000080; --title-b: #1084d0; --well: #0d1117; --cell: #161b22;
+    --l1: #0e4429; --l2: #006d32; --l3: #26a641; --l4: #39d353;
     --cell-size: 13px; --gap: 3px; }
   :root[data-theme=night] { color-scheme: dark; }
 
@@ -76,7 +77,8 @@
   .grid .wd { padding-right: 6px; align-self: center; }
   .cell { width: var(--cell-size); height: var(--cell-size); border-radius: 2px; background: var(--cell);
     outline: 1px solid rgba(240,246,252,.06); outline-offset: -1px; cursor: crosshair; }
-  .cell.on { background: var(--lit); }
+  .cell[data-l="1"] { background: var(--l1); } .cell[data-l="2"] { background: var(--l2); }
+  .cell[data-l="3"] { background: var(--l3); } .cell[data-l="4"] { background: var(--l4); }
   .cell.future { opacity: .25; cursor: not-allowed; }
   .hint { color: var(--muted); margin: 8px 0 0; }
 
@@ -84,7 +86,20 @@
   .field { display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
   .field input { width: 100%; }
   .status { min-height: 18px; margin-top: 6px; color: var(--muted); }
-  .status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
+  .status.ok { color: var(--ok); } .status.bad { color: var(--bad); } .status.warn { color: var(--warn); }
+  #shadeNote { margin: 4px 0 0; min-height: 0; }
+  .brushes { display: inline-flex; gap: 3px; }
+  .brush { min-width: 0; width: 25px; height: 25px; padding: 0; display: grid; place-items: center; }
+  .brush i { width: 13px; height: 13px; border-radius: 2px; }
+  .brush[data-l="1"] i { background: var(--l1); } .brush[data-l="2"] i { background: var(--l2); }
+  .brush[data-l="3"] i { background: var(--l3); } .brush[data-l="4"] i { background: var(--l4); }
+  .brush[aria-pressed=true] { box-shadow: inset -1px -1px var(--hi), inset 1px 1px var(--dark), inset -2px -2px var(--light), inset 2px 2px var(--shadow);
+    background: repeating-conic-gradient(var(--face) 0 25%, var(--hi) 0 50%) 0 0 / 2px 2px; }
+  .brush:active { padding: 0; }
+  select { background: var(--field); color: var(--text); border: 0; padding: 3px 4px; font: inherit; min-height: 23px;
+    box-shadow: inset -1px -1px var(--hi), inset 1px 1px var(--shadow), inset -2px -2px var(--light), inset 2px 2px var(--dark); }
+  input[type=range] { box-shadow: none; background: transparent; padding: 0; width: 110px; accent-color: var(--title-b); }
+  #imageBox.drop { outline: 2px dashed var(--link); outline-offset: -2px; }
 
   ol.steps { margin: 0 0 12px; padding-left: 20px; }
   ol.steps li { margin: 3px 0; }
@@ -141,7 +156,13 @@
             <button class="icon-btn" id="nextYear" aria-label="Next year">&rsaquo;</button>
           </span>
         </label>
-        <label>Commits per day <input type="number" id="perDay" min="1" max="50" value="5"></label>
+        <span class="brushes" role="group" aria-label="Shade to draw with">
+          <button class="brush" data-l="1" aria-label="Shade 1 (lightest)" aria-pressed="false"><i></i></button>
+          <button class="brush" data-l="2" aria-label="Shade 2" aria-pressed="false"><i></i></button>
+          <button class="brush" data-l="3" aria-label="Shade 3" aria-pressed="false"><i></i></button>
+          <button class="brush" data-l="4" aria-label="Shade 4 (darkest)" aria-pressed="true"><i></i></button>
+        </span>
+        <label title="Lighter shades get about 1/8, 3/8 and 5/8 of this">Darkest shade <input type="number" id="perDay" min="1" max="50" value="8"> commits</label>
         <span class="spacer"></span>
         <button id="invert">Invert</button>
         <button id="clear">Clear</button>
@@ -152,7 +173,23 @@
         <span class="status" id="textStatus">Letters, numbers and ! ? . , ' - : ♥. Replaces the drawing.</span>
       </div>
       <div class="well sunken"><div class="grid-wrap"><div class="grid" id="grid"></div></div></div>
-      <p class="hint">Click or drag to draw. Right-click or drag from a lit square to erase. The link in your address bar saves the drawing.</p>
+      <p class="hint">Click or drag to draw with the selected shade (keys 1–4 switch shades). Right-click, or start on a square of the same shade, to erase. The link in your address bar saves the drawing.</p>
+      <p class="status warn" id="shadeNote"></p>
+    </fieldset>
+
+    <fieldset id="imageBox">
+      <legend>Image</legend>
+      <div class="toolbar">
+        <button id="pickImage">Open image…</button>
+        <input type="file" id="file" accept="image/*" hidden>
+        <button id="clippy">Try Clippy</button>
+        <label>Size
+          <select id="fit"><option value="fit">Fit to height</option><option value="stretch">Stretch to the whole year</option></select>
+        </label>
+        <label>Threshold <input type="range" id="threshold" min="0" max="90" value="10"></label>
+        <label><input type="checkbox" id="lightInk"> Light pixels get more commits</label>
+      </div>
+      <p class="hint" id="imgStatus">Open a picture or drop one on this window. Dark pixels get the most commits. Loading an image replaces the drawing.</p>
     </fieldset>
 
     <fieldset>
@@ -180,7 +217,7 @@
       <div class="console raised"><pre id="out" class="sunken"></pre></div>
       <ul class="notes">
         <li><strong>Pick an empty year.</strong> Contributions you already have in that year mix into the picture.</li>
-        <li>Every lit day gets the same number of commits, so every square ends up the same shade.</li>
+        <li>GitHub shades each year relative to its busiest days, so shades are best-effort. Drawings where most squares use the darkest shade come out most reliably.</li>
         <li>Private repos only count if <em>Private contributions</em> is turned on in your profile settings.</li>
         <li>GitHub can take a few minutes to update. <strong>To undo, delete the repo</strong> and the squares go away.</li>
       </ul>
@@ -194,6 +231,7 @@
 
 <script>
 // ---- pure logic (also run by check.mjs under Node) ----
+// A drawing is 366 levels, one per day of the year: 0 = empty, 1-4 = GitHub's four greens.
 const DAY = 864e5;
 const NOW = new Date();
 const TODAY = Date.UTC(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
@@ -210,19 +248,47 @@ function yearDays(y) {
   });
 }
 
-// 366-bit drawing <-> short URL-safe string
-function encode(lit) {
-  const b = new Uint8Array(46);
-  lit.forEach((v, i) => { if (v) b[i >> 3] |= 1 << (i & 7); });
-  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+// Drawing <-> short URL-safe string: two days per byte, trailing empty days dropped
+const b64 = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64 = s => { try { return atob(s.replace(/-/g, "+").replace(/_/g, "/")); } catch { return ""; } };
+function encode(lv) {
+  const b = new Uint8Array(183);
+  lv.forEach((v, i) => { b[i >> 1] |= (v & 7) << ((i & 1) * 4); });
+  let n = b.length; while (n && !b[n - 1]) n--;
+  return b64(b.subarray(0, n));
 }
 function decode(s) {
-  const lit = new Uint8Array(366);
-  try {
-    const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
-    for (let i = 0; i < 366; i++) lit[i] = (bin.charCodeAt(i >> 3) >> (i & 7)) & 1;
-  } catch { /* bad link: start blank */ }
-  return lit;
+  const bin = unb64(s), lv = new Uint8Array(366);
+  for (let i = 0; i < 366; i++) lv[i] = Math.min(4, ((bin.charCodeAt(i >> 1) || 0) >> ((i & 1) * 4)) & 7);
+  return lv;
+}
+// links from before shading stored one bit per day
+function decodeBits(s) {
+  const bin = unb64(s), lv = new Uint8Array(366);
+  for (let i = 0; i < 366; i++) lv[i] = ((bin.charCodeAt(i >> 3) || 0) >> (i & 7)) & 1 ? 4 : 0;
+  return lv;
+}
+
+// Commits per shade. GitHub shades a day by its share of the year's busiest day:
+// up to 1/4 is shade 1, up to 1/2 shade 2, up to 3/4 shade 3, above that shade 4.
+// Aim for the middle of each band: 1/8, 3/8, 5/8 and all of `top`.
+const countFor = (level, top) => level >= 4 ? top : Math.max(1, Math.round((level - 0.5) / 4 * top));
+
+// Plain-language warnings for shades GitHub won't reproduce
+function shadeReport(lv, top) {
+  const used = lv.filter(v => v), total = used.length;
+  if (!total) return [];
+  const levels = new Set(used), max = Math.max(...levels), out = [];
+  if (max < 4) out.push(levels.size > 1
+    ? `GitHub always shows a year's busiest days in its darkest green, so shade ${max} will come out as shade 4 and the lighter shades shift up with it.`
+    : "GitHub always shows a year's busiest days in its darkest green, so every square will come out as shade 4.");
+  if (levels.size > 1 && top < 4) out.push("Set the darkest shade to 4 or more commits, or the lighter shades can't be told apart.");
+  const dark = used.filter(v => v === 4).length;
+  if (levels.size > 1 && max === 4 && dark / total < 0.5) out.push(
+    `Only ${Math.round(dark / total * 100)}% of your squares use the darkest shade (${dark} of ${total}). ` +
+    "When the busiest days are rare, GitHub can treat them as outliers and show everything else darker. " +
+    "In testing, 10% was too few and 95% came out right.");
+  return out;
 }
 
 // 7-row pixel font, rows top to bottom
@@ -251,31 +317,55 @@ const FONT = {
   "♥": "...../.1.1./11111/11111/.111./..1../.....",
 };
 
-// Lay text out on the year's grid: centred, then nudged until every lit square is a real (non-future) day
-function placeText(text, y) {
-  const chars = [...text.toUpperCase()];
-  const skipped = [...new Set(chars.filter(c => !FONT[c]))].join(" ");
-  const glyphs = chars.filter(c => FONT[c]).map(c => FONT[c].split("/"));
-  if (!glyphs.some(g => g.join("").includes("1"))) return { error: "Type some text first." };
-  const rows = Array.from({ length: 7 }, (_, r) => glyphs.map(g => g[r]).join("."));
+// Text as 7 rows of level digits ("." = empty)
+function textRows(text, level = 4) {
+  const glyphs = [...text.toUpperCase()].filter(c => FONT[c]).map(c => FONT[c].split("/"));
+  return Array.from({ length: 7 }, (_, r) => glyphs.map(g => g[r]).join(".").replace(/1/g, level));
+}
+
+// Put 7 rows of level digits on the year's grid, centred, then nudged until every lit square is a
+// real (non-future) day. With clip, squares that land off the year are dropped instead.
+function placeRows(rows, y, clip = false) {
   const w = rows[0].length, days = yearDays(y), at = {};
   days.forEach(d => { if (!d.future) at[d.col * 7 + d.row] = d.i; });
   const cols = days[days.length - 1].col + 1;
   if (w > cols) return { error: `Too long: needs ${w} columns, the year has ${cols}.` };
   const mid = Math.floor((cols - w) / 2);
-  const starts = [...Array(cols - w + 1).keys()].sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
+  const starts = clip ? [mid] : [...Array(cols - w + 1).keys()].sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
   for (const s of starts) {
-    const lit = new Uint8Array(366);
+    const lv = new Uint8Array(366);
     const ok = rows.every((line, r) => [...line].every((ch, c) => {
-      if (ch !== "1") return true;
+      if (ch === "." || ch === "0") return true;
       const i = at[(s + c) * 7 + r];
-      if (i === undefined) return false;
-      lit[i] = 1; return true;
+      if (i === undefined) return clip;
+      lv[i] = +ch; return true;
     }));
-    if (ok) return { lit, skipped };
+    if (ok) return { lv };
   }
   return { error: "Doesn't fit in the days this year has available. Try shorter text." };
 }
+
+function placeText(text, y, level = 4) {
+  const skipped = [...new Set([...text.toUpperCase()].filter(c => !FONT[c]))].join(" ");
+  const rows = textRows(text, level);
+  if (!rows.join("").match(/[1-4]/)) return { error: "Type some text first." };
+  return { ...placeRows(rows, y), skipped };
+}
+
+// RGBA pixels (w x 7) -> 7 rows of level digits. "Ink" is how dark a pixel is (or how light, with
+// lightInk), scaled by its opacity; ink below the threshold stays empty, the rest splits into 4 shades.
+function pixelsToRows(data, w, threshold, lightInk) {
+  return Array.from({ length: 7 }, (_, r) => Array.from({ length: w }, (_, x) => {
+    const p = (r * w + x) * 4;
+    const lum = (0.2126 * data[p] + 0.7152 * data[p + 1] + 0.0722 * data[p + 2]) / 255;
+    const ink = (lightInk ? lum : 1 - lum) * data[p + 3] / 255;
+    return ink <= threshold ? "." : String(1 + Math.min(3, Math.floor((ink - threshold) / (1 - threshold) * 4)));
+  }).join(""));
+}
+
+// Clippy and his question, drawn as an image so it goes through the same import as a real picture
+const CLIPPY = ["3.....3", ".44.44.", ".41.41.", "2.222.2", "2.2.2.2", "2.2.2.2", ".22.22."];
+const sampleRows = () => { const t = textRows("COMMIT?", 4); return CLIPPY.map((r, k) => r + "..." + t[k]); };
 
 const VALID = {
   user: v => /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(v),
@@ -284,18 +374,19 @@ const VALID = {
   email: v => /^[^\s"'`$\\]+@[^\s"'`$\\]+$/.test(v),
 };
 
-// Commits land at midday with an explicit +0000 offset; GitHub files each commit under the
-// date in its own timezone, so every commit sits on the intended day.
-function buildScript({ shell, user, repo, branch, email, perDay, dates }) {
+// entries: ["YYYY-MM-DD:commits", ...]. Commits land at midday with an explicit +0000 offset;
+// GitHub files each commit under the date in its own timezone, so every commit sits on the intended day.
+function buildScript({ shell, user, repo, branch, email, entries }) {
   const url = `https://github.com/${user}/${repo}.git`;
-  const rows = (fmt, sep) => dates.map(fmt).reduce((a, d, i) => a + (i && i % 8 === 0 ? sep : i ? " " : "") + d, "");
+  const rows = (fmt, sep) => entries.map(fmt).reduce((a, d, i) => a + (i && i % 6 === 0 ? sep : i ? " " : "") + d, "");
   if (shell === "bash") {
-    const list = rows(d => d, " \\\n    ");
+    const list = rows(e => e, " \\\n    ");
     return `git clone ${url} && cd ${repo} && git symbolic-ref HEAD refs/heads/${branch} && {
   git config user.name "${user}"
   git config user.email "${email}"
-  for d in ${list}; do
-    for i in $(seq 1 ${perDay}); do
+  for e in ${list}; do
+    d=\${e%:*}
+    for i in $(seq 1 \${e#*:}); do
       echo "$d $i" >> canvas.txt && git add canvas.txt &&
       GIT_AUTHOR_DATE="$d 12:00:00 +0000" GIT_COMMITTER_DATE="$d 12:00:00 +0000" git commit -q -m "canvas $d #$i"
     done
@@ -304,15 +395,16 @@ function buildScript({ shell, user, repo, branch, email, perDay, dates }) {
 }
 `;
   }
-  const list = rows((d, i) => `'${d}'` + (i < dates.length - 1 ? "," : ""), "\n    ");
+  const list = rows((e, i) => `'${e}'` + (i < entries.length - 1 ? "," : ""), "\n    ");
   return `git clone ${url}
 if ($LASTEXITCODE -eq 0) {
   Set-Location ${repo}
   git symbolic-ref HEAD refs/heads/${branch}
   git config user.name "${user}"
   git config user.email "${email}"
-  foreach ($d in @(${list})) {
-    foreach ($i in 1..${perDay}) {
+  foreach ($e in @(${list})) {
+    $d, $n = $e -split ':'
+    foreach ($i in 1..[int]$n) {
       Add-Content canvas.txt "$d $i"
       git add canvas.txt
       $env:GIT_AUTHOR_DATE = $env:GIT_COMMITTER_DATE = "$d 12:00:00 +0000"
@@ -333,14 +425,15 @@ if (typeof document !== "undefined") {
   const params = new URLSearchParams(location.hash.slice(1));
   const maxYear = NOW.getFullYear();
   let year = Math.min(maxYear, Math.max(1970, parseInt(params.get("y")) || 2001));
-  let lit = decode(params.get("d") || "");
+  let lv = params.has("s") ? decode(params.get("s")) : decodeBits(params.get("d") || "");
   let days = [], cells = [], shell = store.get("shell") || "bash", lookup = { user: "", email: "" };
+  let brush = 4, image = null;
 
-  $("perDay").value = Math.min(50, Math.max(1, parseInt(params.get("n")) || 5));
+  $("perDay").value = Math.min(50, Math.max(1, parseInt(params.get("n")) || 8));
   $("user").value = store.get("user");
   $("year").max = maxYear;
 
-  function perDay() { return Math.min(50, Math.max(1, parseInt($("perDay").value) || 1)); }
+  const top = () => Math.min(50, Math.max(1, parseInt($("perDay").value) || 1));
 
   function renderGrid() {
     days = yearDays(year);
@@ -361,27 +454,31 @@ if (typeof document !== "undefined") {
     cells = days.map(d => {
       const c = document.createElement("div");
       c.className = "cell"; c.dataset.i = d.i; c.title = d.iso;
-      if (d.future) { c.classList.add("future"); lit[d.i] = 0; }
-      c.classList.toggle("on", !!lit[d.i]);
+      if (d.future) { c.classList.add("future"); lv[d.i] = 0; }
+      c.dataset.l = lv[d.i];
       add(c, d.col + 2, d.row + 2);
       return c;
     });
-    for (let i = days.length; i < 366; i++) lit[i] = 0;
+    for (let i = days.length; i < 366; i++) lv[i] = 0;
   }
 
-  function set(i, v) { lit[i] = v; cells[i].classList.toggle("on", !!v); }
+  function set(i, v) { lv[i] = v; cells[i].dataset.l = v; }
+  function setAll(next) { days.forEach(d => set(d.i, d.future ? 0 : next[d.i])); update(); }
 
   function update() {
-    const dates = days.filter(d => lit[d.i]).map(d => d.iso), n = perDay();
-    $("stats").textContent = `${dates.length} days · ${dates.length * n} commits`;
-    history.replaceState(null, "", `#y=${year}&n=${n}&d=${encode(lit)}`);
+    const n = top(), lit = days.filter(d => lv[d.i]);
+    const entries = lit.map(d => `${d.iso}:${countFor(lv[d.i], n)}`);
+    const commits = lit.reduce((a, d) => a + countFor(lv[d.i], n), 0);
+    $("stats").textContent = `${lit.length} days · ${commits} commits`;
+    history.replaceState(null, "", `#y=${year}&n=${n}&s=${encode(lv)}`);
+    $("shadeNote").textContent = shadeReport(lv, n).join(" ");
 
     const user = $("user").value.trim(), repo = $("repo").value.trim() || `canvas-${year}`;
     const branch = $("branch").value.trim(), email = $("email").value.trim();
     $("repo").placeholder = `canvas-${year}`;
 
     const missing = [];
-    if (!dates.length) missing.push("draw something on the grid");
+    if (!lit.length) missing.push("draw something on the grid");
     if (!VALID.user(user)) missing.push("enter your GitHub username");
     if (!VALID.repo(repo)) missing.push("use a repo name with only letters, numbers, - _ or .");
     if (!VALID.branch(branch)) missing.push("enter a valid branch name");
@@ -403,12 +500,21 @@ if (typeof document !== "undefined") {
       out.textContent = "To get the commands: " + missing.join(", ") + ".";
     } else {
       out.className = "";
-      out.textContent = buildScript({ shell, user, repo, branch, email, perDay: n, dates });
+      out.textContent = buildScript({ shell, user, repo, branch, email, entries });
     }
     $("copy").disabled = !!missing.length;
   }
 
-  // drawing: the first square touched decides whether this stroke draws or erases
+  // brushes: the first square touched decides whether this stroke paints or erases
+  function setBrush(l) {
+    brush = l;
+    document.querySelectorAll(".brush").forEach(b => b.setAttribute("aria-pressed", +b.dataset.l === l));
+  }
+  document.querySelectorAll(".brush").forEach(b => b.addEventListener("click", () => setBrush(+b.dataset.l)));
+  document.addEventListener("keydown", e => {
+    if (/^[1-4]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) setBrush(+e.key);
+  });
+
   let stroke = null;
   const grid = $("grid");
   const cellAt = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.(".cell:not(.future)");
@@ -416,7 +522,7 @@ if (typeof document !== "undefined") {
     const c = cellAt(e); if (!c) return;
     e.preventDefault();
     const i = +c.dataset.i;
-    stroke = e.button === 2 ? 0 : lit[i] ? 0 : 1;
+    stroke = e.button === 2 || lv[i] === brush ? 0 : brush;
     set(i, stroke);
     grid.setPointerCapture(e.pointerId);
   });
@@ -435,8 +541,8 @@ if (typeof document !== "undefined") {
     // keep the drawing's shape when moving between years (shift by the weekday difference)
     const oldLead = new Date(Date.UTC(year, 0, 1)).getUTCDay(), newLead = new Date(Date.UTC(y, 0, 1)).getUTCDay();
     const moved = new Uint8Array(366);
-    lit.forEach((v, i) => { const j = i + oldLead - newLead; if (v && j >= 0 && j < 366) moved[j] = 1; });
-    lit = moved; year = y; $("year").value = year;
+    lv.forEach((v, i) => { const j = i + oldLead - newLead; if (v && j >= 0 && j < 366) moved[j] = v; });
+    lv = moved; year = y; $("year").value = year;
     renderGrid(); update();
   }
   $("year").value = year;
@@ -444,20 +550,94 @@ if (typeof document !== "undefined") {
   $("prevYear").addEventListener("click", () => setYear(year - 1));
   $("nextYear").addEventListener("click", () => setYear(year + 1));
   $("perDay").addEventListener("input", update);
-  $("clear").addEventListener("click", () => { days.forEach(d => set(d.i, 0)); update(); });
-  $("invert").addEventListener("click", () => { days.forEach(d => !d.future && set(d.i, lit[d.i] ? 0 : 1)); update(); });
+  $("clear").addEventListener("click", () => setAll(new Uint8Array(366)));
+  $("invert").addEventListener("click", () => setAll(lv.map(v => v ? 0 : brush)));
   ["repo", "branch", "email"].forEach(id => $(id).addEventListener("input", update));
 
   function drawText() {
-    const r = placeText($("text").value, year), st = $("textStatus");
+    const r = placeText($("text").value, year, brush), st = $("textStatus");
     if (r.error) { st.className = "status bad"; st.textContent = r.error; return; }
-    days.forEach(d => set(d.i, r.lit[d.i]));
+    setAll(r.lv);
     st.className = "status";
     st.textContent = r.skipped ? `Left out characters the font doesn't have: ${r.skipped}` : "";
-    update();
   }
   $("drawText").addEventListener("click", drawText);
   $("text").addEventListener("keydown", e => { if (e.key === "Enter") drawText(); });
+
+  // ---- image import ----
+  // Average every source pixel into the square it lands in (a box filter), weighting colour by
+  // opacity. Very large images are first scaled to 1024px so this stays quick.
+  function shrink(src, sw, sh, w, h) {
+    const k = Math.min(1, 1024 / Math.max(sw, sh));
+    const cw = Math.max(w, Math.round(sw * k)), ch = Math.max(h, Math.round(sh * k));
+    const c = document.createElement("canvas"); c.width = cw; c.height = ch;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, cw, ch);
+    const d = x.getImageData(0, 0, cw, ch).data, sum = new Float64Array(w * h * 5);
+    for (let y = 0; y < ch; y++) for (let xx = 0; xx < cw; xx++) {
+      const t = (Math.floor(y * h / ch) * w + Math.floor(xx * w / cw)) * 5, p = (y * cw + xx) * 4, a = d[p + 3];
+      sum[t] += d[p] * a; sum[t + 1] += d[p + 1] * a; sum[t + 2] += d[p + 2] * a; sum[t + 3] += a; sum[t + 4]++;
+    }
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) {
+      const a = sum[i * 5 + 3];
+      for (let j = 0; j < 3; j++) out[i * 4 + j] = a ? sum[i * 5 + j] / a : 0;
+      out[i * 4 + 3] = a / sum[i * 5 + 4];
+    }
+    return out;
+  }
+  function applyImage() {
+    if (!image) return;
+    const { src, w: iw, h: ih, name } = image, days0 = yearDays(year);
+    const cols = days0[days0.length - 1].col + 1;
+    let w = cols, h = 7;
+    if ($("fit").value === "fit") {
+      w = Math.max(1, Math.min(cols, Math.round(iw / ih * 7)));
+      if (iw / ih * 7 > cols) h = Math.max(1, Math.min(7, Math.round(cols * ih / iw)));
+    }
+    // draw onto a 7-row strip, centred vertically when a wide image is shorter than 7 rows
+    const strip = document.createElement("canvas"); strip.width = w; strip.height = 7;
+    const sx = strip.getContext("2d", { willReadFrequently: true });
+    const px = shrink(src, iw, ih, w, h);
+    sx.putImageData(new ImageData(px, w, h), 0, Math.floor((7 - h) / 2));
+    const rows = pixelsToRows(sx.getImageData(0, 0, w, 7).data, w, $("threshold").value / 100, $("lightInk").checked);
+    const r = placeRows(rows, year, true);
+    if (r.error) { $("imgStatus").textContent = r.error; return; }
+    setAll(r.lv);
+    $("imgStatus").textContent = `${name}: ${w} × 7 squares. Adjust the threshold to keep more or less of it.`;
+  }
+  function loadImage(url, name) {
+    const img = new Image();
+    img.onload = () => { image = { src: img, w: img.naturalWidth, h: img.naturalHeight, name }; applyImage(); };
+    img.onerror = () => { $("imgStatus").textContent = `Couldn't open ${name} as an image.`; };
+    img.src = url;
+  }
+  function loadFile(f) {
+    if (!f || !f.type.startsWith("image/")) { $("imgStatus").textContent = "That file isn't an image."; return; }
+    loadImage(URL.createObjectURL(f), f.name);
+  }
+  $("pickImage").addEventListener("click", () => $("file").click());
+  $("file").addEventListener("change", e => { loadFile(e.target.files[0]); e.target.value = ""; });
+  ["fit", "threshold", "lightInk"].forEach(id => $(id).addEventListener("input", applyImage));
+  const win = document.querySelector(".window");
+  win.addEventListener("dragover", e => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); $("imageBox").classList.add("drop"); } });
+  win.addEventListener("dragleave", e => { if (!win.contains(e.relatedTarget)) $("imageBox").classList.remove("drop"); });
+  win.addEventListener("drop", e => {
+    e.preventDefault(); $("imageBox").classList.remove("drop");
+    loadFile(e.dataTransfer.files[0]);
+  });
+  // Clippy: dark-on-white pixel art at 10px per square, so the threshold and shades behave like a real image
+  $("clippy").addEventListener("click", () => {
+    const rows = sampleRows(), c = document.createElement("canvas");
+    c.width = rows[0].length * 10; c.height = 70;
+    const x = c.getContext("2d");
+    rows.forEach((line, r) => [...line].forEach((ch, k) => {
+      const g = 255 - Math.round((ch === "." ? 0 : +ch) * 63.75);
+      x.fillStyle = `rgb(${g},${g},${g})`; x.fillRect(k * 10, r * 10, 10, 10);
+    }));
+    $("fit").value = "fit"; $("threshold").value = 10; $("lightInk").checked = false;
+    loadImage(c.toDataURL(), "Clippy");
+  });
 
   // username -> the account's private noreply address, which always counts toward the graph
   let timer;
