@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commit Canvas</title>
+<meta name="description" content="Draw on your GitHub contribution graph for any year, then copy the git commands that paint it.">
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --border: #30363d; --text: #e6edf3; --muted: #8b949e;
+    --cell: #161b22; --cell-border: rgba(240,246,252,.06); --lit: #39d353;
+    --accent: #238636; --accent-hover: #2ea043; --warn: #d29922; --bad: #f85149;
+    --cell-size: 13px; --gap: 3px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  p.lead { color: var(--muted); margin: 0 0 24px; }
+  a { color: #58a6ff; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 14px; }
+  .toolbar .spacer { flex: 1; }
+  .stats { color: var(--muted); font-variant-numeric: tabular-nums; }
+  label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+  input, select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 8px; font: inherit; }
+  input:focus, select:focus { outline: 2px solid #1f6feb; outline-offset: -1px; }
+  input[type=number] { width: 72px; }
+  button { background: #21262d; color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 12px; font: inherit; cursor: pointer; }
+  button:hover { background: #30363d; }
+  button.primary { background: var(--accent); border-color: rgba(240,246,252,.1); color: #fff; }
+  button.primary:hover { background: var(--accent-hover); }
+  .icon-btn { padding: 5px 9px; }
+
+  .grid-wrap { overflow-x: auto; padding-bottom: 4px; }
+  .grid { display: grid; gap: var(--gap); width: max-content; user-select: none; touch-action: none;
+    grid-template-rows: 15px repeat(7, var(--cell-size)); }
+  .grid .month, .grid .wd { font-size: 11px; color: var(--muted); line-height: 1; white-space: nowrap; }
+  .grid .wd { padding-right: 6px; align-self: center; }
+  .cell { width: var(--cell-size); height: var(--cell-size); border-radius: 2px; background: var(--cell);
+    outline: 1px solid var(--cell-border); outline-offset: -1px; cursor: crosshair; }
+  .cell.on { background: var(--lit); }
+  .cell.future { opacity: .25; cursor: not-allowed; }
+  .hint { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+  .field span { color: var(--muted); font-size: 12px; }
+  .field input { width: 100%; }
+  .status { font-size: 12px; min-height: 18px; color: var(--muted); }
+  .status.ok { color: var(--lit); } .status.bad { color: var(--bad); }
+
+  ol.steps { margin: 0 0 12px; padding-left: 20px; }
+  ol.steps li { margin: 4px 0; }
+  .tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .tabs button { border: 0; border-radius: 0; background: transparent; }
+  .tabs button[aria-pressed=true] { background: #30363d; }
+  .out-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  pre { margin: 0; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px;
+    max-height: 340px; overflow: auto; font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre; }
+  pre.empty { color: var(--muted); white-space: normal; }
+  .notes { color: var(--muted); font-size: 13px; margin: 12px 0 0; padding-left: 18px; }
+  .notes li { margin: 3px 0; }
+  .notes strong { color: var(--text); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Commit Canvas</h1>
+  <p class="lead">Draw on your GitHub contribution graph for any year, then paste the generated git commands to paint it.</p>
+
+  <section class="panel">
+    <div class="toolbar">
+      <label>Year
+        <button class="icon-btn" id="prevYear" aria-label="Previous year">&lsaquo;</button>
+        <input type="number" id="year" min="1970" step="1">
+        <button class="icon-btn" id="nextYear" aria-label="Next year">&rsaquo;</button>
+      </label>
+      <label>Commits per day <input type="number" id="perDay" min="1" max="50" value="5"></label>
+      <span class="spacer"></span>
+      <span class="stats" id="stats"></span>
+      <button id="invert">Invert</button>
+      <button id="clear">Clear</button>
+    </div>
+    <div class="grid-wrap"><div class="grid" id="grid"></div></div>
+    <p class="hint">Click or drag to draw. Right-click or drag from a lit square to erase. The link in your address bar saves the drawing.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Your repo</h2>
+    <div class="fields">
+      <label class="field"><span>GitHub username</span><input id="user" autocomplete="username" spellcheck="false"></label>
+      <label class="field"><span>Repo name</span><input id="repo" spellcheck="false"></label>
+      <label class="field"><span>Branch</span><input id="branch" value="main" spellcheck="false"></label>
+      <label class="field"><span>Commit email (auto-filled)</span><input id="email" spellcheck="false"></label>
+    </div>
+    <div class="status" id="userStatus"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Paint it</h2>
+    <ol class="steps" id="steps"></ol>
+    <div class="out-head">
+      <div class="tabs" role="group" aria-label="Shell">
+        <button id="tabBash" aria-pressed="true">Bash</button>
+        <button id="tabPs" aria-pressed="false">PowerShell</button>
+      </div>
+      <span class="spacer" style="flex:1"></span>
+      <button class="primary" id="copy">Copy</button>
+    </div>
+    <pre id="out"></pre>
+    <ul class="notes">
+      <li><strong>Pick an empty year.</strong> Contributions you already have in that year mix into the picture.</li>
+      <li>Every lit day gets the same number of commits, so every square ends up the same shade.</li>
+      <li>Private repos only count if <em>Private contributions</em> is turned on in your profile settings.</li>
+      <li>GitHub can take a few minutes to update. <strong>To undo, delete the repo</strong> and the squares go away.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+// ---- pure logic (also run by check.mjs under Node) ----
+const DAY = 864e5;
+const NOW = new Date();
+const TODAY = Date.UTC(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+// Every day of the year with its column (week, Sunday-first) and row (weekday), like GitHub's graph
+function yearDays(y) {
+  const start = Date.UTC(y, 0, 1), lead = new Date(start).getUTCDay();
+  const n = (Date.UTC(y + 1, 0, 1) - start) / DAY;
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(start + i * DAY);
+    return { i, iso: d.toISOString().slice(0, 10), col: Math.floor((i + lead) / 7), row: d.getUTCDay(),
+             month: d.getUTCMonth(), future: start + i * DAY > TODAY };
+  });
+}
+
+// 366-bit drawing <-> short URL-safe string
+function encode(lit) {
+  const b = new Uint8Array(46);
+  lit.forEach((v, i) => { if (v) b[i >> 3] |= 1 << (i & 7); });
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function decode(s) {
+  const lit = new Uint8Array(366);
+  try {
+    const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+    for (let i = 0; i < 366; i++) lit[i] = (bin.charCodeAt(i >> 3) >> (i & 7)) & 1;
+  } catch { /* bad link: start blank */ }
+  return lit;
+}
+
+const VALID = {
+  user: v => /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(v),
+  repo: v => /^[\w.-]{1,100}$/.test(v) && v !== "." && v !== "..",
+  branch: v => /^[\w][\w./-]{0,99}$/.test(v) && !v.includes(".."),
+  email: v => /^[^\s"'`$\\]+@[^\s"'`$\\]+$/.test(v),
+};
+
+// Commits land at midday with an explicit +0000 offset; GitHub files each commit under the
+// date in its own timezone, so every commit sits on the intended day.
+function buildScript({ shell, user, repo, branch, email, perDay, dates }) {
+  const url = `https://github.com/${user}/${repo}.git`;
+  const rows = (fmt, sep) => dates.map(fmt).reduce((a, d, i) => a + (i && i % 8 === 0 ? sep : i ? " " : "") + d, "");
+  if (shell === "bash") {
+    const list = rows(d => d, " \\\n    ");
+    return `git clone ${url} && cd ${repo} && git symbolic-ref HEAD refs/heads/${branch} && {
+  git config user.name "${user}"
+  git config user.email "${email}"
+  for d in ${list}; do
+    for i in $(seq 1 ${perDay}); do
+      echo "$d $i" >> canvas.txt && git add canvas.txt &&
+      GIT_AUTHOR_DATE="$d 12:00:00 +0000" GIT_COMMITTER_DATE="$d 12:00:00 +0000" git commit -q -m "canvas $d #$i"
+    done
+  done
+  git push -u origin ${branch}
+}
+`;
+  }
+  const list = rows((d, i) => `'${d}'` + (i < dates.length - 1 ? "," : ""), "\n    ");
+  return `git clone ${url}
+if ($LASTEXITCODE -eq 0) {
+  Set-Location ${repo}
+  git symbolic-ref HEAD refs/heads/${branch}
+  git config user.name "${user}"
+  git config user.email "${email}"
+  foreach ($d in @(${list})) {
+    foreach ($i in 1..${perDay}) {
+      Add-Content canvas.txt "$d $i"
+      git add canvas.txt
+      $env:GIT_AUTHOR_DATE = $env:GIT_COMMITTER_DATE = "$d 12:00:00 +0000"
+      git commit -q -m "canvas $d #$i"
+    }
+  }
+  Remove-Item Env:GIT_AUTHOR_DATE, Env:GIT_COMMITTER_DATE
+  git push -u origin ${branch}
+}
+`;
+}
+
+// ---- page ----
+if (typeof document !== "undefined") {
+  const $ = id => document.getElementById(id);
+  const store = { get: k => { try { return localStorage.getItem(k) || ""; } catch { return ""; } },
+                  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  const params = new URLSearchParams(location.hash.slice(1));
+  const maxYear = NOW.getFullYear();
+  let year = Math.min(maxYear, Math.max(1970, parseInt(params.get("y")) || 2001));
+  let lit = decode(params.get("d") || "");
+  let days = [], cells = [], shell = store.get("shell") || "bash", lookup = { user: "", email: "" };
+
+  $("perDay").value = Math.min(50, Math.max(1, parseInt(params.get("n")) || 5));
+  $("user").value = store.get("user");
+  $("year").max = maxYear;
+
+  function perDay() { return Math.min(50, Math.max(1, parseInt($("perDay").value) || 1)); }
+
+  function renderGrid() {
+    days = yearDays(year);
+    const g = $("grid"), cols = days[days.length - 1].col + 1;
+    g.style.gridTemplateColumns = `auto repeat(${cols}, var(--cell-size))`;
+    g.replaceChildren();
+    const add = (el, col, row) => { el.style.gridColumn = col; el.style.gridRow = row; g.append(el); };
+    for (const d of days) {
+      if (d.iso.endsWith("-01")) {
+        const m = document.createElement("div");
+        m.className = "month"; m.textContent = MONTHS[d.month];
+        add(m, d.col + 2, 1);
+      }
+    }
+    ["Mon", "Wed", "Fri"].forEach((t, k) => {
+      const w = document.createElement("div"); w.className = "wd"; w.textContent = t; add(w, 1, 3 + k * 2);
+    });
+    cells = days.map(d => {
+      const c = document.createElement("div");
+      c.className = "cell"; c.dataset.i = d.i; c.title = d.iso;
+      if (d.future) { c.classList.add("future"); lit[d.i] = 0; }
+      c.classList.toggle("on", !!lit[d.i]);
+      add(c, d.col + 2, d.row + 2);
+      return c;
+    });
+    for (let i = days.length; i < 366; i++) lit[i] = 0;
+  }
+
+  function set(i, v) { lit[i] = v; cells[i].classList.toggle("on", !!v); }
+
+  function update() {
+    const dates = days.filter(d => lit[d.i]).map(d => d.iso), n = perDay();
+    $("stats").textContent = `${dates.length} days · ${dates.length * n} commits`;
+    history.replaceState(null, "", `#y=${year}&n=${n}&d=${encode(lit)}`);
+
+    const user = $("user").value.trim(), repo = $("repo").value.trim() || `canvas-${year}`;
+    const branch = $("branch").value.trim(), email = $("email").value.trim();
+    $("repo").placeholder = `canvas-${year}`;
+
+    const missing = [];
+    if (!dates.length) missing.push("draw something on the grid");
+    if (!VALID.user(user)) missing.push("enter your GitHub username");
+    if (!VALID.repo(repo)) missing.push("use a repo name with only letters, numbers, - _ or .");
+    if (!VALID.branch(branch)) missing.push("enter a valid branch name");
+    if (!VALID.email(email)) missing.push("enter the email linked to your GitHub account");
+
+    const newRepo = VALID.user(user) && VALID.repo(repo)
+      ? `<a href="https://github.com/new?name=${encodeURIComponent(repo)}" target="_blank" rel="noopener">create an empty repo named <strong>${repo}</strong></a>`
+      : "create an empty repo";
+    const profile = VALID.user(user)
+      ? `<a href="https://github.com/${user}?tab=overview&from=${year}-01-01&to=${year}-12-31" target="_blank" rel="noopener">your ${year} graph</a>`
+      : `your ${year} graph`;
+    $("steps").innerHTML = `<li>On GitHub, ${newRepo} (public, no README).</li>
+      <li>Open a terminal in the folder you want the repo cloned into, and paste the commands below.</li>
+      <li>Check ${profile} in a few minutes.</li>`;
+
+    const out = $("out");
+    if (missing.length) {
+      out.className = "empty";
+      out.textContent = "To get the commands: " + missing.join(", ") + ".";
+    } else {
+      out.className = "";
+      out.textContent = buildScript({ shell, user, repo, branch, email, perDay: n, dates });
+    }
+    $("copy").disabled = !!missing.length;
+  }
+
+  // drawing: the first square touched decides whether this stroke draws or erases
+  let stroke = null;
+  const grid = $("grid");
+  const cellAt = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.(".cell:not(.future)");
+  grid.addEventListener("pointerdown", e => {
+    const c = cellAt(e); if (!c) return;
+    e.preventDefault();
+    const i = +c.dataset.i;
+    stroke = e.button === 2 ? 0 : lit[i] ? 0 : 1;
+    set(i, stroke);
+    grid.setPointerCapture(e.pointerId);
+  });
+  grid.addEventListener("pointermove", e => {
+    if (stroke === null) return;
+    const c = cellAt(e); if (c) set(+c.dataset.i, stroke);
+  });
+  const endStroke = () => { if (stroke !== null) { stroke = null; update(); } };
+  grid.addEventListener("pointerup", endStroke);
+  grid.addEventListener("pointercancel", endStroke);
+  grid.addEventListener("contextmenu", e => e.preventDefault());
+
+  function setYear(y) {
+    y = Math.min(maxYear, Math.max(1970, y | 0));
+    if (y === year && cells.length) { $("year").value = year; return; }
+    // keep the drawing's shape when moving between years (shift by the weekday difference)
+    const oldLead = new Date(Date.UTC(year, 0, 1)).getUTCDay(), newLead = new Date(Date.UTC(y, 0, 1)).getUTCDay();
+    const moved = new Uint8Array(366);
+    lit.forEach((v, i) => { const j = i + oldLead - newLead; if (v && j >= 0 && j < 366) moved[j] = 1; });
+    lit = moved; year = y; $("year").value = year;
+    renderGrid(); update();
+  }
+  $("year").value = year;
+  $("year").addEventListener("change", e => setYear(+e.target.value));
+  $("prevYear").addEventListener("click", () => setYear(year - 1));
+  $("nextYear").addEventListener("click", () => setYear(year + 1));
+  $("perDay").addEventListener("input", update);
+  $("clear").addEventListener("click", () => { days.forEach(d => set(d.i, 0)); update(); });
+  $("invert").addEventListener("click", () => { days.forEach(d => !d.future && set(d.i, lit[d.i] ? 0 : 1)); update(); });
+  ["repo", "branch", "email"].forEach(id => $(id).addEventListener("input", update));
+
+  // username -> the account's private noreply address, which always counts toward the graph
+  let timer;
+  async function lookupUser() {
+    const u = $("user").value.trim(), st = $("userStatus");
+    store.set("user", u);
+    if (!VALID.user(u)) { st.className = "status"; st.textContent = ""; return; }
+    st.className = "status"; st.textContent = "Looking up " + u + "…";
+    try {
+      const r = await fetch("https://api.github.com/users/" + encodeURIComponent(u));
+      if ($("user").value.trim() !== u) return;
+      if (r.status === 404) throw new Error(`No GitHub account named "${u}".`);
+      if (!r.ok) throw new Error("Couldn't reach GitHub (" + r.status + "). Type your commit email in by hand.");
+      const j = await r.json();
+      const email = `${j.id}+${j.login}@users.noreply.github.com`;
+      if (!$("email").value || $("email").value === lookup.email) $("email").value = email;
+      lookup = { user: u, email };
+      st.className = "status ok"; st.textContent = `Found ${j.login}. Commits will use your private GitHub email.`;
+    } catch (err) {
+      st.className = "status bad"; st.textContent = err.message.startsWith("No GitHub") || err.message.startsWith("Couldn't")
+        ? err.message : "Couldn't reach GitHub. Type your commit email in by hand.";
+    }
+    update();
+  }
+  $("user").addEventListener("input", () => { update(); clearTimeout(timer); timer = setTimeout(lookupUser, 400); });
+
+  function setShell(s) {
+    shell = s; store.set("shell", s);
+    $("tabBash").setAttribute("aria-pressed", s === "bash");
+    $("tabPs").setAttribute("aria-pressed", s === "ps");
+    update();
+  }
+  $("tabBash").addEventListener("click", () => setShell("bash"));
+  $("tabPs").addEventListener("click", () => setShell("ps"));
+
+  $("copy").addEventListener("click", async () => {
+    const b = $("copy");
+    try { await navigator.clipboard.writeText($("out").textContent); b.textContent = "Copied"; }
+    catch { getSelection().selectAllChildren($("out")); b.textContent = "Press Ctrl+C"; }
+    setTimeout(() => (b.textContent = "Copy"), 1500);
+  });
+
+  renderGrid();
+  setShell(shell);
+  if ($("user").value) lookupUser();
+}
+</script>
+</body>
+</html>
