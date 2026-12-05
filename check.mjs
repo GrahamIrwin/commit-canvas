@@ -9,7 +9,17 @@ import assert from "node:assert/strict";
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const src = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1];
 const cc = {};
-vm.runInNewContext(src + ";Object.assign(cc,{yearDays,encode,decode,buildScript})", { cc, btoa, atob });
+vm.runInNewContext(src + ";Object.assign(cc,{yearDays,encode,decode,buildScript,FONT,placeText})", { cc, btoa, atob });
+
+// font glyphs are 7 rows of equal width; text lands exactly where the hand-made 2001 HELLO WORLD did
+for (const [ch, g] of Object.entries(cc.FONT)) {
+  const rows = g.split("/");
+  assert.ok(rows.length === 7 && rows.every(r => r.length === rows[0].length), `glyph ${ch}`);
+}
+assert.equal(cc.encode(cc.placeText("hello world", 2001).lit), "wB-B-AP-yWQQ8AcCAX8gEOALBn0AAADwA-KAP4AvGPQB_omMGfAHAgH_YNAHAA");
+assert.match(cc.placeText("THIS IS FAR TOO LONG", 2001).error, /Too long/);
+assert.match(cc.placeText("   ", 2001).error, /Type some text/);
+assert.equal(cc.placeText("hi~", 2001).skipped, "~");
 
 // layout matches GitHub: 2001 starts Monday (row 1), leap 2024 ends Tuesday in week 52
 const y01 = cc.yearDays(2001), y24 = cc.yearDays(2024);
