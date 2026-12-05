@@ -4,6 +4,12 @@ Draw on your GitHub contribution graph for any year since 1970, then copy the gi
 
 **Use it:** https://grahamirwin.github.io/commit-canvas/
 
+![Commit Canvas, a Windows 98 style window: 2001's contribution grid with HELLO WORLD typed in with the text tool, the four shade swatches, and the Image section with its sample patterns, size, threshold and light pixels options](docs/images/screenshot-text.webp)
+
+![The Waves sample pattern drawn across 2001 in all four greens, with the warning that only 46% of the squares (60 of 131) use the darkest shade, so GitHub may show the rest darker](docs/images/screenshot-shades.webp)
+
+![In classic grey: the repo fields filled in from a GitHub username with its private noreply email, the steps to follow, and the Bash commands that clone the repo, commit each day's commits and push](docs/images/screenshot-commands.webp)
+
 ## How it works
 
 1. Pick a year and draw on the grid with any of GitHub's four greens (keys 1–4 switch shades). You can also
@@ -39,3 +45,6 @@ Everything is in `index.html` with no build step or dependencies. Open it in a b
 `node check.mjs` tests the grid layout, link encoding, text placement, shade counts, image conversion, then runs the generated Bash and
 PowerShell scripts against a local bare repo and checks every drawn day got its commits.
 The PowerShell half needs Windows.
+
+`python docs/figures/screenshots.py` retakes the screenshots above into `docs/images/` (needs Playwright with
+Chromium, and looks up a username on GitHub's public API).
