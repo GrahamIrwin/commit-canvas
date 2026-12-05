@@ -10,7 +10,7 @@ const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const src = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1];
 const cc = {};
 vm.runInNewContext(src + `;Object.assign(cc,{yearDays,encode,decode,decodeBits,buildScript,FONT,placeText,
-  countFor,shadeReport,pixelsToRows,placeRows,sampleRows})`, { cc, btoa, atob });
+  countFor,shadeReport,pixelsToRows,placeRows,PATTERNS,patternRows})`, { cc, btoa, atob });
 const arr = a => [...a];
 
 // font glyphs are 7 rows of equal width; text lands exactly where the hand-made 2001 HELLO WORLD did
@@ -46,13 +46,17 @@ assert.match(report([4, 1, 1, 1]), /Only 25% .*\(1 of 4\)/);
 assert.match(report([2, 2]), /every square will come out as shade 4/);
 assert.match(report([3, 1]), /shade 3 will come out as shade 4/);
 
-// images: dark pixels become the darkest shade, transparent ones stay empty; Clippy survives the trip
+// images: dark pixels become the darkest shade, transparent ones stay empty
 const px = (...levels) => Uint8ClampedArray.from(levels.flatMap(l => l < 0 ? [0, 0, 0, 0] : [255 - l * 63.75, 255 - l * 63.75, 255 - l * 63.75, 255]));
 const strip = cc.pixelsToRows(px(...Array(7).fill([0, 1, 2, 3, 4, -1]).flat()), 6, 0.1, false);
 assert.deepEqual(arr(strip), Array(7).fill(".1234."));
-const sample = cc.sampleRows();
-assert.ok(sample.every(r => r.length === sample[0].length) && sample.length === 7);
-assert.equal(cc.shadeReport(cc.placeRows(sample, 2001, true).lv, 8).length, 0, "Clippy sample has no shade warnings");
+// every sample pattern fills a 53-week year with valid levels; the ramp uses all four shades
+for (const name of Object.keys(cc.PATTERNS)) {
+  const rows = cc.patternRows(name, 53);
+  assert.ok(rows.length === 7 && rows.every(r => /^[.1-4]{53}$/.test(r)), name);
+  assert.ok(cc.placeRows(rows, 2001, true).lv.some(v => v), name);
+}
+assert.equal(new Set(cc.patternRows("Shade ramp", 53).join("")).size, 4);
 
 // generated scripts paint exactly the drawn days with each day's own commit count
 const entries = [...y24].filter((d, i) => i === 0 || i === 365 || i % 37 === 5).map((d, k) => `${d.iso}:${1 + k % 3}`);

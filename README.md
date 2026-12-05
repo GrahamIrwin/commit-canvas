@@ -9,7 +9,7 @@ Draw on your GitHub contribution graph for any year since 1970, then copy the gi
 1. Pick a year and draw on the grid with any of GitHub's four greens (keys 1–4 switch shades). You can also
    type text and press **Draw text** to stamp it on in a 7-row pixel font (letters, numbers, `! ? . , ' - :`
    and `♥`), or open or drop an image, which is shrunk to the grid with dark pixels getting the most commits.
-   **Try Clippy** loads a sample. The address bar link saves the drawing, so you can share it.
+   **Sample** loads a geometric pattern. The address bar link saves the drawing, so you can share it.
 2. Enter your GitHub username. The page looks up your account and uses your private
    `ID+username@users.noreply.github.com` email, which always counts toward your graph.
 3. Create an empty repo with the name shown (public, no README).

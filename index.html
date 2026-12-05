@@ -182,7 +182,13 @@
       <div class="toolbar">
         <button id="pickImage">Open image…</button>
         <input type="file" id="file" accept="image/*" hidden>
-        <button id="clippy">Try Clippy</button>
+        <label>Sample
+          <select id="sample">
+            <option value="">Choose a pattern…</option>
+            <option>Checkerboard</option><option>Diamonds</option><option>Waves</option>
+            <option>Zigzag</option><option>Triangles</option><option>Shade ramp</option>
+          </select>
+        </label>
         <label>Size
           <select id="fit"><option value="fit">Fit to height</option><option value="stretch">Stretch to the whole year</option></select>
         </label>
@@ -363,9 +369,17 @@ function pixelsToRows(data, w, threshold, lightInk) {
   }).join(""));
 }
 
-// Clippy and his question, drawn as an image so it goes through the same import as a real picture
-const CLIPPY = ["3.....3", ".44.44.", ".41.41.", "2.222.2", "2.2.2.2", "2.2.2.2", ".22.22."];
-const sampleRows = () => { const t = textRows("COMMIT?", 4); return CLIPPY.map((r, k) => r + "..." + t[k]); };
+// Sample patterns: level (0-4) at column x, row y of a `cols`-wide year
+const PATTERNS = {
+  "Checkerboard": (x, y) => (x + y) % 2 ? 4 : 0,
+  "Diamonds": (x, y) => { const m = Math.abs(x % 7 - 3) + Math.abs(y - 3); return m === 3 ? 4 : m <= 1 ? 3 : 0; },
+  "Waves": (x, y, cols) => { const d = Math.abs(y - 3 - 3 * Math.sin(x / cols * 6 * Math.PI)); return d < 0.6 ? 4 : d < 1.4 ? 1 : 0; },
+  "Zigzag": (x, y) => { const t = x % 12; return (t < 6 ? t : 12 - t) === y || (t < 6 ? t : 12 - t) === y + 1 ? 4 : 0; },
+  "Triangles": (x, y) => y >= Math.abs(x % 14 - 7) ? 4 : 0,
+  "Shade ramp": (x, y, cols) => 1 + Math.min(3, Math.floor(x / cols * 4)),
+};
+const patternRows = (name, cols) =>
+  Array.from({ length: 7 }, (_, y) => Array.from({ length: cols }, (_, x) => PATTERNS[name](x, y, cols) || ".").join(""));
 
 const VALID = {
   user: v => /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(v),
@@ -626,17 +640,19 @@ if (typeof document !== "undefined") {
     e.preventDefault(); $("imageBox").classList.remove("drop");
     loadFile(e.dataTransfer.files[0]);
   });
-  // Clippy: dark-on-white pixel art at 10px per square, so the threshold and shades behave like a real image
-  $("clippy").addEventListener("click", () => {
-    const rows = sampleRows(), c = document.createElement("canvas");
-    c.width = rows[0].length * 10; c.height = 70;
+  // Samples are drawn as dark-on-white images at 10px per square, so the threshold and shades behave like a real picture
+  $("sample").addEventListener("change", e => {
+    const name = e.target.value; if (!name) return;
+    const cols = days[days.length - 1].col + 1, rows = patternRows(name, cols), c = document.createElement("canvas");
+    c.width = cols * 10; c.height = 70;
     const x = c.getContext("2d");
     rows.forEach((line, r) => [...line].forEach((ch, k) => {
       const g = 255 - Math.round((ch === "." ? 0 : +ch) * 63.75);
       x.fillStyle = `rgb(${g},${g},${g})`; x.fillRect(k * 10, r * 10, 10, 10);
     }));
-    $("fit").value = "fit"; $("threshold").value = 10; $("lightInk").checked = false;
-    loadImage(c.toDataURL(), "Clippy");
+    $("fit").value = "stretch"; $("threshold").value = 10; $("lightInk").checked = false;
+    loadImage(c.toDataURL(), name);
+    e.target.value = "";
   });
 
   // username -> the account's private noreply address, which always counts toward the graph
