@@ -1,130 +1,191 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="night">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Commit Canvas</title>
 <meta name="description" content="Draw on your GitHub contribution graph for any year, then copy the git commands that paint it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230d1117'/%3E%3Crect x='1' y='1' width='6' height='6' fill='%2339d353'/%3E%3Crect x='9' y='1' width='6' height='6' fill='%23006d32'/%3E%3Crect x='1' y='9' width='6' height='6' fill='%230e4429'/%3E%3Crect x='9' y='9' width='6' height='6' fill='%2326a641'/%3E%3C/svg%3E">
 <style>
-  :root {
-    --bg: #0d1117; --panel: #161b22; --border: #30363d; --text: #e6edf3; --muted: #8b949e;
-    --cell: #161b22; --cell-border: rgba(240,246,252,.06); --lit: #39d353;
-    --accent: #238636; --accent-hover: #2ea043; --warn: #d29922; --bad: #f85149;
-    --cell-size: 13px; --gap: 3px;
-    color-scheme: dark;
+  /* Windows 98 look. "night" (default) is a dark take on it; "classic" is the original grey and teal. */
+  :root, :root[data-theme=night] {
+    --desktop: #0b2c2c; --face: #33363b; --light: #474b52; --hi: #5c6169; --shadow: #1c1e21; --dark: #000;
+    --text: #e8e8e8; --muted: #a9aeb5; --field: #17191c; --link: #7cc0ff; --bad: #ff7b72; --ok: #39d353;
   }
+  :root[data-theme=classic] {
+    --desktop: #008080; --face: #c0c0c0; --light: #dfdfdf; --hi: #fff; --shadow: #808080; --dark: #0a0a0a;
+    --text: #000; --muted: #3a3a3a; --field: #fff; --link: #0000ee; --bad: #a00000; --ok: #006d32;
+  }
+  :root { --title-a: #000080; --title-b: #1084d0; --well: #0d1117; --cell: #161b22; --lit: #39d353;
+    --cell-size: 13px; --gap: 3px; }
+  :root[data-theme=night] { color-scheme: dark; }
+
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
-  main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
-  h1 { font-size: 24px; margin: 0 0 4px; }
-  h2 { font-size: 15px; margin: 0 0 12px; }
-  p.lead { color: var(--muted); margin: 0 0 24px; }
-  a { color: #58a6ff; }
-  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  body { margin: 0; min-height: 100vh; background: var(--desktop); color: var(--text);
+    font: 12px/1.45 Tahoma, "MS Sans Serif", Geneva, Verdana, sans-serif; }
+  a { color: var(--link); }
+  .raised { box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--hi), inset -2px -2px var(--shadow), inset 2px 2px var(--light); }
+  .sunken { box-shadow: inset -1px -1px var(--hi), inset 1px 1px var(--shadow), inset -2px -2px var(--light), inset 2px 2px var(--dark); }
 
-  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 14px; }
-  .toolbar .spacer { flex: 1; }
-  .stats { color: var(--muted); font-variant-numeric: tabular-nums; }
-  label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
-  input, select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
-    padding: 5px 8px; font: inherit; }
-  input:focus, select:focus { outline: 2px solid #1f6feb; outline-offset: -1px; }
-  input[type=number] { width: 72px; }
-  #year { width: 60px; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+  .window { max-width: 980px; margin: 24px auto; background: var(--face); padding: 3px; }
+  .titlebar { display: flex; align-items: center; gap: 4px; padding: 3px 3px 3px 4px; color: #fff; font-weight: bold;
+    background: linear-gradient(90deg, var(--title-a), var(--title-b)); user-select: none; }
+  .titlebar svg { flex: none; }
+  .titlebar .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tb-btn { width: 16px; height: 14px; background: var(--face); color: var(--text); display: grid; place-items: center;
+    font: bold 9px/1 Tahoma, sans-serif; }
+  .tb-btn + .tb-btn:last-child { margin-left: 2px; }
+  .body { padding: 10px 8px 8px; }
+  .lead { margin: 0 0 10px; color: var(--muted); }
+
+  fieldset { margin: 0 0 10px; padding: 8px 10px 10px; min-width: 0; border: 1px solid var(--shadow);
+    box-shadow: 1px 1px 0 var(--hi), inset 1px 1px 0 var(--hi); }
+  legend { padding: 0 4px; }
+
+  button { background: var(--face); color: var(--text); border: 0; padding: 4px 12px; min-width: 75px; min-height: 23px;
+    font: inherit; cursor: pointer;
+    box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--hi), inset -2px -2px var(--shadow), inset 2px 2px var(--light); }
+  button:active { box-shadow: inset -1px -1px var(--hi), inset 1px 1px var(--dark), inset -2px -2px var(--light), inset 2px 2px var(--shadow);
+    padding: 5px 11px 3px 13px; }
+  button:focus-visible { outline: 1px dotted var(--text); outline-offset: -4px; }
+  button:disabled { color: var(--shadow); text-shadow: 1px 1px var(--hi); cursor: default; }
+  button.default { outline: 1px solid var(--dark); outline-offset: 0; }
+  .icon-btn { min-width: 23px; padding: 0 6px; font-weight: bold; }
+
+  input { background: var(--field); color: var(--text); border: 0; padding: 4px 5px; font: inherit; min-height: 23px;
+    box-shadow: inset -1px -1px var(--hi), inset 1px 1px var(--shadow), inset -2px -2px var(--light), inset 2px 2px var(--dark); }
+  input:focus { outline: none; }
+  input[type=number] { width: 64px; }
+  #year { width: 52px; text-align: center; -moz-appearance: textfield; appearance: textfield; }
   #year::-webkit-inner-spin-button, #year::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-  button { background: #21262d; color: var(--text); border: 1px solid var(--border); border-radius: 6px;
-    padding: 5px 12px; font: inherit; cursor: pointer; }
-  button:hover { background: #30363d; }
-  button.primary { background: var(--accent); border-color: rgba(240,246,252,.1); color: #fff; }
-  button.primary:hover { background: var(--accent-hover); }
-  .icon-btn { padding: 5px 9px; }
+  input[type=checkbox] { appearance: none; width: 13px; height: 13px; min-height: 0; padding: 0; margin: 0; flex: none;
+    display: grid; place-items: center; cursor: pointer; }
+  input[type=checkbox]:checked::after { content: ""; width: 7px; height: 4px; margin-top: -2px;
+    border: solid var(--text); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+  label { display: inline-flex; align-items: center; gap: 6px; }
 
-  .grid-wrap { overflow-x: auto; padding-bottom: 4px; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
+  .toolbar .spacer { flex: 1; }
+  .year { display: inline-flex; align-items: center; gap: 3px; }
+
+  .well { background: var(--well); padding: 10px 10px 8px; }
+  .grid-wrap { overflow-x: auto; }
   .grid { display: grid; gap: var(--gap); width: max-content; user-select: none; touch-action: none;
     grid-template-rows: 15px repeat(7, var(--cell-size)); }
-  .grid .month, .grid .wd { font-size: 11px; color: var(--muted); line-height: 1; white-space: nowrap; }
+  .grid .month, .grid .wd { font-size: 11px; color: #8b949e; line-height: 1; white-space: nowrap; }
   .grid .wd { padding-right: 6px; align-self: center; }
   .cell { width: var(--cell-size); height: var(--cell-size); border-radius: 2px; background: var(--cell);
-    outline: 1px solid var(--cell-border); outline-offset: -1px; cursor: crosshair; }
+    outline: 1px solid rgba(240,246,252,.06); outline-offset: -1px; cursor: crosshair; }
   .cell.on { background: var(--lit); }
   .cell.future { opacity: .25; cursor: not-allowed; }
-  .hint { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+  .hint { color: var(--muted); margin: 8px 0 0; }
 
-  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-  .field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
-  .field span { color: var(--muted); font-size: 12px; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .field { display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
   .field input { width: 100%; }
-  .status { font-size: 12px; min-height: 18px; color: var(--muted); }
-  .status.ok { color: var(--lit); } .status.bad { color: var(--bad); }
+  .status { min-height: 18px; margin-top: 6px; color: var(--muted); }
+  .status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
 
   ol.steps { margin: 0 0 12px; padding-left: 20px; }
-  ol.steps li { margin: 4px 0; }
-  .tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-  .tabs button { border: 0; border-radius: 0; background: transparent; }
-  .tabs button[aria-pressed=true] { background: #30363d; }
-  .out-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-  pre { margin: 0; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px;
-    max-height: 340px; overflow: auto; font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre; }
-  pre.empty { color: var(--muted); white-space: normal; }
-  .notes { color: var(--muted); font-size: 13px; margin: 12px 0 0; padding-left: 18px; }
-  .notes li { margin: 3px 0; }
-  .notes strong { color: var(--text); font-weight: 600; }
+  ol.steps li { margin: 3px 0; }
+  .out-head { display: flex; align-items: flex-end; gap: 8px; }
+  .tabs { display: flex; position: relative; z-index: 1; margin-bottom: -2px; }
+  .tabs button { min-width: 0; padding: 3px 12px 4px; margin-top: 3px;
+    box-shadow: inset 1px 1px var(--hi), inset -1px 0 var(--dark), inset 2px 2px var(--light), inset -2px 0 var(--shadow); }
+  .tabs button[aria-pressed=true] { margin-top: 0; padding-bottom: 6px; background: var(--face); }
+  .tabs button[aria-pressed=false] { color: var(--muted); }
+  .out-head .spacer { flex: 1; }
+  .out-head .default { margin-bottom: 4px; }
+  .console { background: var(--face); padding: 6px; }
+  pre { margin: 0; background: #000; color: #c0c0c0; padding: 8px 10px; max-height: 340px; overflow: auto;
+    font: 12px/1.5 "Lucida Console", Consolas, "Courier New", monospace; white-space: pre; }
+  pre.empty { white-space: normal; color: #808080; }
+  .notes { color: var(--muted); margin: 10px 0 0; padding-left: 18px; }
+  .notes li { margin: 2px 0; }
+  .notes strong { color: var(--text); }
+
+  .statusbar { display: flex; gap: 2px; margin-top: 2px; }
+  .statusbar > * { padding: 2px 6px; white-space: nowrap; }
+  .statusbar .grow { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .statusbar label { cursor: pointer; }
+
+  /* Win98 scrollbars */
+  .grid-wrap::-webkit-scrollbar, pre::-webkit-scrollbar { width: 16px; height: 16px; }
+  .grid-wrap::-webkit-scrollbar-track, pre::-webkit-scrollbar-track {
+    background: repeating-conic-gradient(var(--face) 0 25%, var(--hi) 0 50%) 0 0 / 2px 2px; }
+  .grid-wrap::-webkit-scrollbar-thumb, pre::-webkit-scrollbar-thumb { background: var(--face);
+    box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--hi), inset -2px -2px var(--shadow), inset 2px 2px var(--light); }
+  .grid-wrap::-webkit-scrollbar-corner, pre::-webkit-scrollbar-corner { background: var(--face); }
+
+  @media (max-width: 1012px) { .window { margin: 8px; } }
 </style>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("theme") || "night"; } catch {}</script>
 </head>
 <body>
-<main>
-  <h1>Commit Canvas</h1>
-  <p class="lead">Draw on your GitHub contribution graph for any year, then paste the generated git commands to paint it.</p>
+<div class="window raised">
+  <div class="titlebar">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" fill="#0d1117"/><rect x="1" y="1" width="6" height="6" fill="#39d353"/><rect x="9" y="1" width="6" height="6" fill="#006d32"/><rect x="1" y="9" width="6" height="6" fill="#0e4429"/><rect x="9" y="9" width="6" height="6" fill="#26a641"/></svg>
+    <span class="t">Commit Canvas</span>
+    <span class="tb-btn raised" aria-hidden="true">_</span><span class="tb-btn raised" aria-hidden="true">□</span><span class="tb-btn raised" aria-hidden="true">✕</span>
+  </div>
+  <div class="body">
+    <p class="lead">Draw on your GitHub contribution graph for any year, then paste the generated git commands to paint it.</p>
 
-  <section class="panel">
-    <div class="toolbar">
-      <label>Year
-        <button class="icon-btn" id="prevYear" aria-label="Previous year">&lsaquo;</button>
-        <input type="number" id="year" min="1970" step="1">
-        <button class="icon-btn" id="nextYear" aria-label="Next year">&rsaquo;</button>
-      </label>
-      <label>Commits per day <input type="number" id="perDay" min="1" max="50" value="5"></label>
-      <span class="spacer"></span>
-      <span class="stats" id="stats"></span>
-      <button id="invert">Invert</button>
-      <button id="clear">Clear</button>
-    </div>
-    <div class="grid-wrap"><div class="grid" id="grid"></div></div>
-    <p class="hint">Click or drag to draw. Right-click or drag from a lit square to erase. The link in your address bar saves the drawing.</p>
-  </section>
-
-  <section class="panel">
-    <h2>Your repo</h2>
-    <div class="fields">
-      <label class="field"><span>GitHub username</span><input id="user" autocomplete="username" spellcheck="false"></label>
-      <label class="field"><span>Repo name</span><input id="repo" spellcheck="false"></label>
-      <label class="field"><span>Branch</span><input id="branch" value="main" spellcheck="false"></label>
-      <label class="field"><span>Commit email (auto-filled)</span><input id="email" spellcheck="false"></label>
-    </div>
-    <div class="status" id="userStatus"></div>
-  </section>
-
-  <section class="panel">
-    <h2>Paint it</h2>
-    <ol class="steps" id="steps"></ol>
-    <div class="out-head">
-      <div class="tabs" role="group" aria-label="Shell">
-        <button id="tabBash" aria-pressed="true">Bash</button>
-        <button id="tabPs" aria-pressed="false">PowerShell</button>
+    <fieldset>
+      <legend>Drawing</legend>
+      <div class="toolbar">
+        <label>Year
+          <span class="year">
+            <button class="icon-btn" id="prevYear" aria-label="Previous year">&lsaquo;</button>
+            <input type="number" id="year" min="1970" step="1">
+            <button class="icon-btn" id="nextYear" aria-label="Next year">&rsaquo;</button>
+          </span>
+        </label>
+        <label>Commits per day <input type="number" id="perDay" min="1" max="50" value="5"></label>
+        <span class="spacer"></span>
+        <button id="invert">Invert</button>
+        <button id="clear">Clear</button>
       </div>
-      <span class="spacer" style="flex:1"></span>
-      <button class="primary" id="copy">Copy</button>
-    </div>
-    <pre id="out"></pre>
-    <ul class="notes">
-      <li><strong>Pick an empty year.</strong> Contributions you already have in that year mix into the picture.</li>
-      <li>Every lit day gets the same number of commits, so every square ends up the same shade.</li>
-      <li>Private repos only count if <em>Private contributions</em> is turned on in your profile settings.</li>
-      <li>GitHub can take a few minutes to update. <strong>To undo, delete the repo</strong> and the squares go away.</li>
-    </ul>
-  </section>
-</main>
+      <div class="well sunken"><div class="grid-wrap"><div class="grid" id="grid"></div></div></div>
+      <p class="hint">Click or drag to draw. Right-click or drag from a lit square to erase. The link in your address bar saves the drawing.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Your repo</legend>
+      <div class="fields">
+        <label class="field">GitHub username<input id="user" autocomplete="username" spellcheck="false"></label>
+        <label class="field">Repo name<input id="repo" spellcheck="false"></label>
+        <label class="field">Branch<input id="branch" value="main" spellcheck="false"></label>
+        <label class="field">Commit email (auto-filled)<input id="email" spellcheck="false"></label>
+      </div>
+      <div class="status" id="userStatus"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Paint it</legend>
+      <ol class="steps" id="steps"></ol>
+      <div class="out-head">
+        <div class="tabs" role="group" aria-label="Shell">
+          <button id="tabBash" aria-pressed="true">Bash</button>
+          <button id="tabPs" aria-pressed="false">PowerShell</button>
+        </div>
+        <span class="spacer"></span>
+        <button class="default" id="copy">Copy</button>
+      </div>
+      <div class="console raised"><pre id="out" class="sunken"></pre></div>
+      <ul class="notes">
+        <li><strong>Pick an empty year.</strong> Contributions you already have in that year mix into the picture.</li>
+        <li>Every lit day gets the same number of commits, so every square ends up the same shade.</li>
+        <li>Private repos only count if <em>Private contributions</em> is turned on in your profile settings.</li>
+        <li>GitHub can take a few minutes to update. <strong>To undo, delete the repo</strong> and the squares go away.</li>
+      </ul>
+    </fieldset>
+  </div>
+  <div class="statusbar">
+    <span class="grow sunken" id="stats"></span>
+    <label class="sunken"><input type="checkbox" id="classic" class="sunken"> Classic colours</label>
+  </div>
+</div>
 
 <script>
 // ---- pure logic (also run by check.mjs under Node) ----
@@ -369,6 +430,12 @@ if (typeof document !== "undefined") {
     try { await navigator.clipboard.writeText($("out").textContent); b.textContent = "Copied"; }
     catch { getSelection().selectAllChildren($("out")); b.textContent = "Press Ctrl+C"; }
     setTimeout(() => (b.textContent = "Copy"), 1500);
+  });
+
+  $("classic").checked = document.documentElement.dataset.theme === "classic";
+  $("classic").addEventListener("change", e => {
+    const t = e.target.checked ? "classic" : "night";
+    document.documentElement.dataset.theme = t; store.set("theme", t);
   });
 
   renderGrid();
